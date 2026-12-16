@@ -1,0 +1,69 @@
+name: Build AArch64-hosted Rust toolchain with x86_64 musl std
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+
+    steps:
+      - name: Check out Rust
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Free up disk space
+        run: src/ci/scripts/free-disk-space-linux.sh
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            curl \
+            git \
+            ninja-build \
+            pkg-config \
+            python3 \
+            xz-utils
+
+      # Provides x86_64-linux-musl-gcc for cross-linking the x86-64 musl target.
+      # Pin this action to a reviewed full commit SHA before using it for releases.
+      - name: Install x86_64 musl cross-compiler
+        uses: messense/musl-cross@v1
+
+      - name: Configure Rust build
+        run: |
+          cat > config.toml <<'EOF'
+          [build]
+          build = "aarch64-unknown-linux-gnu"
+          host = ["aarch64-unknown-linux-gnu"]
+          target = ["x86_64-unknown-linux-musl"]
+          extended = true
+          tools = ["cargo"]
+          docs = false
+
+          [target.x86_64-unknown-linux-musl]
+          linker = "x86_64-linux-musl-gcc"
+          crt-static = true
+          EOF
+
+      - name: Build distribution
+        run: ./x.py dist
+
+      - name: Upload distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-aarch64-host-x86_64-musl-std
+          path: build/dist/
+          if-no-files-found: error
+          retention-days: 14
+
