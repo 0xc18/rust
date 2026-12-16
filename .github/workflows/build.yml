@@ -37,8 +37,10 @@ jobs:
 
       # Provides x86_64-linux-musl-gcc for cross-linking the x86-64 musl target.
       # Pin this action to a reviewed full commit SHA before using it for releases.
-      - name: Install x86_64 musl cross-compiler
-        uses: messense/musl-cross@v1
+      - name: Install x86_64 musl cross-toolchain
+        uses: taiki-e/setup-cross-toolchain-action@v1
+        with:
+          target: x86_64-unknown-linux-musl
 
       - name: Configure Rust build
         run: |
